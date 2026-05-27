@@ -26,7 +26,8 @@ import supabase_client as sb
 import uploadpost_client as up
 
 BASE_DIR = Path(__file__).parent
-GENERATED_DIR = BASE_DIR / "generated"
+# En Vercel el sistema de archivos es de solo lectura; usamos /tmp para archivos generados
+GENERATED_DIR = Path("/tmp/generated") if os.environ.get("VERCEL") else BASE_DIR / "generated"
 GENERATED_DIR.mkdir(exist_ok=True)
 
 app = FastAPI(title="ListaPro")

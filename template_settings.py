@@ -2,8 +2,10 @@
 import json
 from pathlib import Path
 
+import os
 BASE_DIR = Path(__file__).parent
-GENERATED_DIR = BASE_DIR / "generated"
+# En Vercel el sistema de archivos es de solo lectura; usamos /tmp para archivos generados
+GENERATED_DIR = Path("/tmp/generated") if os.environ.get("VERCEL") else BASE_DIR / "generated"
 SETTINGS_FILE = GENERATED_DIR / "template_settings.json"
 
 ASSETS_DIR = GENERATED_DIR / "assets"
