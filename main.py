@@ -8,7 +8,7 @@ from urllib.parse import quote
 from fastapi import FastAPI, Request, UploadFile, File, Form
 from fastapi.responses import HTMLResponse, FileResponse, JSONResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
-from fastapi.templating import Jinja2Templates
+from jinja2 import Environment, FileSystemLoader
 from typing import Optional
 
 from config import COUNTRIES, PROPERTY_TYPES, OPERATIONS, AMENITIES, format_price, SUNO_API_KEY
@@ -33,7 +33,18 @@ GENERATED_DIR.mkdir(exist_ok=True)
 app = FastAPI(title="ListaPro")
 app.mount("/static", StaticFiles(directory=str(BASE_DIR / "static")), name="static")
 app.mount("/generated", StaticFiles(directory=str(GENERATED_DIR)), name="generated")
-templates = Jinja2Templates(directory=str(BASE_DIR / "templates"))
+
+# Renderizador de plantillas sin caché (compatible con Vercel)
+_jinja_env = Environment(
+    loader=FileSystemLoader(str(BASE_DIR / "templates")),
+    autoescape=True,
+    cache_size=0,
+)
+
+def render_template(name: str, context: dict) -> HTMLResponse:
+    template = _jinja_env.get_template(name)
+    html = template.render(**context)
+    return HTMLResponse(html)
 
 # Initialize Suno API key
 init_suno_key(SUNO_API_KEY)
@@ -129,7 +140,7 @@ async def template_editor(request: Request, saved: bool = False, reset: bool = F
         logo_url = f"/generated/{branding['logo_path']}" if logo_exists else ""
         agent_photo_url = f"/generated/{branding['agent_photo_path']}" if photo_exists else ""
 
-    return templates.TemplateResponse("template_editor.html", {
+    return render_template("template_editor.html", {
         "request": request,
         "settings": settings,
         "saved": saved,
@@ -249,7 +260,7 @@ async def historial(request: Request):
             "created_at": created_at,
         })
 
-    return templates.TemplateResponse("historial.html", {
+    return render_template("historial.html", {
         "request": request,
         "listings": listings,
     })
@@ -257,7 +268,7 @@ async def historial(request: Request):
 
 @app.get("/", response_class=HTMLResponse)
 async def show_form(request: Request, error: Optional[str] = None):
-    return templates.TemplateResponse("form.html", {
+    return render_template("form.html", {
         "request": request,
         "countries": COUNTRIES,
         "property_types": PROPERTY_TYPES,
@@ -396,7 +407,7 @@ async def generar_listado(
     try:
         ai_copy = generate_listing_copy(property_data)
     except Exception as e:
-        return templates.TemplateResponse("form.html", {
+        return render_template("form.html", {
             "request": request,
             "countries": COUNTRIES,
             "property_types": PROPERTY_TYPES,
@@ -444,7 +455,7 @@ async def generar_listado(
 
         generate_pdf(pdf_data, photo_paths, str(pdf_path), color_overrides=settings["pdf"], template=pdf_template, branding=branding, lang=idioma)
     except Exception as e:
-        return templates.TemplateResponse("form.html", {
+        return render_template("form.html", {
             "request": request,
             "countries": COUNTRIES,
             "property_types": PROPERTY_TYPES,
@@ -643,7 +654,7 @@ async def generar_listado(
                     "url": f"/descargar/{job_id}/photos/{pname}",
                     "label": "Portada" if pname.startswith("portada") else f"Foto {pname.replace('extra_', '').split('.')[0]}",
                 })
-            return templates.TemplateResponse("script_review.html", {
+            return render_template("script_review.html", {
                 "request": request,
                 "job_id": job_id,
                 "script": script,
@@ -711,7 +722,7 @@ async def resultado(request: Request, job_id: str):
             except Exception:
                 pass
 
-    return templates.TemplateResponse("results.html", {
+    return render_template("results.html", {
         "request": request,
         "tipo_propiedad": pd.get("tipo_propiedad", ""),
         "operacion": pd.get("operacion", ""),
